@@ -75,6 +75,10 @@ If you ever had to use member variables while loading - store them in a predefin
 
 It is a class for user to override functions **to facilitate changing the way assets are loaded**. You can use it to get a file name though, but important is that many behaviours may be overridden.
 
+## Insert an Asset into cache with appropriate mutability flag
+
+Public `IAssetManager::insertIntoCache` sets asset's mutability as cpu _persistent_ (so that everything that is added to cache explicitely by user is cpu persistent), but `IAssetLoaderOverride` sets mutability as _mutable_ (everything loaded by `getAsset` and subassets that are added to cache during the loading process are mutable). Additionally all the builtins are added to cache as immutable.
+
 ## Load dependent Assets via `IAssetLoader::interm_getAssetInHierarchy`
 
 You can use it for pulling _dependent_ Assets like textures for a model by specifing hierarchy level. For more information about hierarchy levels, read Irrlicht's documentation.
