@@ -39,7 +39,7 @@ assert(!meshes_bundle.isEmpty());
 ```
 
 Now we should pull our _Asset_ knowing where it is placed in bundle. For loaders forced to load always a single Asset you can get it from beginning of bundle. Pay attention we know from loaded content it's a mesh Asset - `ICPUMesh`. It's important to know the type of the Asset, because you will have to _cast_ your Asset to use it properly. If you cast it wrong, your program will fall apart. 
- 
+
 ```C++
 auto mesh = meshes_bundle.getContents().first[0];
 auto mesh_raw = static_cast<asset::ICPUMesh*>(mesh.get());
@@ -49,7 +49,7 @@ Instead of casting it explicitly, you should use
 
 ```C++
 IAsset::castDown<asset::ICPUMesh>(mesh);
-``` 
+```
 
 and we are done.
 
@@ -74,6 +74,42 @@ If you ever had to use member variables while loading - store them in a predefin
 ## Use `IAssetLoaderOverride` as much as possible
 
 It is a class for user to override functions **to facilitate changing the way assets are loaded**. You can use it to get a file name though, but important is that many behaviours may be overridden.
+
+## All loader's built-ins ought to be added to cache with `IMMUTABLE` flag set up
+
+Generally, when you use cpu2gpu convert then it clears the memory of the CPU objects, so in summary contents of `ICPUBuffer` and some big `dynamic_refctd_array` (descriptor set contents). When it's done - *ICPU* object gets ***dummy*** state. It is used for implementation purposes for being able of doing lookups in **<ICPU *, IGPU *>** map and the idea is when you next time perform **ICPU -> IGPU** object conversion then if there is a dependency of that object being ***dummy*** - fetching of that object from cache will be performed instead of creating the object.  (It can even take entire object if top level asset in conversion-call is ***dummy*** and **cached**).
+
+It has worked fine since *MTL* loader introduction.
+
+*MTL* had to look into an object returned by `getAsset` (image views, derivative map creation or descriptor set) and it was doing it on it's own builtin and it was an overkill leading to crashes, so we have introduced new following asset flag concepts:
+
+- `IMMUTABLE` - nobody is able to *fetch* built-in assets from ICPU cache *to begin to change it* (so `const` likely).
+- `MUTABLE` - anybody is able to *fetch* built-in assets from ICPU cache *to begin to change it* (so *not* `const` likely).
+- `CPU_PERSISTENT` - it protects an asset from `convertToDummy` w cpu2gpu converter it the way that the *conversion takes place and there is no GPU object duplication* because ICPU moves to a cache, *but there is no freeing RAM which holds the contents* of the asset. (`IMMUTABLE` implies `CPU_PERSISTENT`).
+
+and since the fix *MTL* hasn't crashed because nobody changes it's built-ins (is `IMMUTABLE`).
+
+## Use `restoreFrom` for each asset
+
+The second issue we had noticed were that a loader may perform an introspection of a dependent asset eg. looking into texture's pixels, introspecting a shader, extracting information from a descriptor set and it requires the asset to not being in ***dummy*** state.
+
+The problem is that you can just state all of your assets as `CPU_PERSISTENT` because entire data that would have been GPU-only *are on CPU data as copies an takes RAM*, so we have introduced `restoreFrom` for each asset and then access to dependent asset required not to be a dummy, which is not built-in and `IMMUTABLE`, workflow looks like following:
+
+1. `getAsset`via override
+2. If asset was not found at all (dummy or not) then handle the load failure with override as usual
+3. if you don't require to be able to introspect the returned asset or its not a dummy then continue as usual
+4. `getAsset` again but with the `DUPLICATE` and `DONT_CACHE` flag (for as many levels as you need, usually only the first)
+5. if step 4 fails to return a non-dummy asset then handle the load failure with override as usual
+6. take your original asset from step 1 and call `canBeRestoredFrom` using asset from stop 4 as parameter
+7. if 6 returns true then call `restoreFrom` on asset from step 1 and use asset from stop 4 as parameter
+8. drop asset from step 4 (it has now swapped its mutable contents with asset from step 1)
+9. continue as you would if you succeeded at step 3 right away
+
+Some day ago it was as following and **do not do it anymore**:
+
+1. `getAsset` via override
+2. if asset is not found, handle finding failure with override
+3. don't check if it is not a dummy and crash if you want to do something with it that requires it not to be a dummy
 
 ## Insert an Asset into cache with appropriate mutability flag
 
@@ -503,4 +539,4 @@ The example of following is
 ```C++
 if(_params.loaderFlags & E_LOADER_PARAMETER_FLAGS::ELPF_RIGHT_HANDED_MESHES)
    // perform flip on normal or position vertex
-```  
+```
