@@ -7,7 +7,7 @@ https://github.com/buildaworldnet/IrrlichtBAW/wiki/Documentation.
 
 Clone IrrlichtBAW with 
 ```
-git clone --recurse-submodules -j8 https://github.com/buildaworldnet/IrrlichtBAW.git
+git clone --recurse-submodules -j8 https://github.com/Devsh-Graphics-Programming/Nabla.git
 ```
 If you haven't cloned `recursive`ly, you can still fix that with
 ```
