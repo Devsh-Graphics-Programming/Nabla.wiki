@@ -6,35 +6,35 @@ WARNING: since some engine changes there are bugs here - to fix
 
 Switching to an engine requires you to expand knowledge about it's operation and usage. Because of that we decided to provide a simple tutorial for general overview that doesn't get you into specific hardware details or low-level API implementation, but may help you understand a little bit how it looks like, how to use it to see anything on the screen and what you should study about the API to get started.
 
-# IrrlichtBaW example
+# Nabla example
 
 ## Initialization and basic stuff
 
-Let's get started. We will start with including main general IrrlichtBaW header and some useful headers as well.
+Let's get started. We will start with including main general Nabla header and some useful headers as well.
 
 ```C++
-#define _IRR_STATIC_LIB_
+#define _NBL_STATIC_LIB_
 #include <iostream>
 #include <cstdio>
-#include <irrlicht.h>
+#include <nabla.h>
 
 #include "../common/QToQuitEventReceiver.h"
-#include "irr/asset/CGeometryCreator.h"
+#include "nbl/asset/CGeometryCreator.h"
 ```
 
 We will be using an extraordinary quit event receiver attached to event handler to provide quite simple ending application system after clicking "Q" key. We will also use default geometry creator to have an access to basic geometry creation when half filled pipeline's parameters are returned. Indeed we have to declare we will be using essential namespaces where entire engine's stuff is placed in.
 
 ```C++
-using namespace irr;
+using namespace nbl;
 using namespace asset;
 using namespace video;
 using namespace core;
 ```
 
-First of all you have to create a logical device - **IrrlichDevice**. A device provides many useful high-level objects. Thanks to them you can for instance manipulate a scene, manage your assets and handle file system or log useful messages. To create it you have to provide **SIrrlichtCreationParameters** object holding some specific initialization information about driver being used, size of window, stencil buffer or depth buffer.
+First of all you have to create a logical device - **NablaDevice**. A device provides many useful high-level objects. Thanks to them you can for instance manipulate a scene, manage your assets and handle file system or log useful messages. To create it you have to provide **SNablaCreationParameters** object holding some specific initialization information about driver being used, size of window, stencil buffer or depth buffer.
 
 ```C++
-irr::SIrrlichtCreationParameters params;
+nbl::SNablaCreationParameters params;
 params.Bits = 24;
 params.ZBufferBits = 24; 
 params.DriverType = video::EDT_OPENGL;
@@ -74,7 +74,7 @@ camera->setFarValue(1000.0f);
 sceneManager->setActiveCamera(camera);
 
 auto geometryCreator = device->getAssetManager()->getGeometryCreator();
-auto rectangleGeometry = geometryCreator->createRectangleMesh(irr::core::vector2df_SIMD(1.5, 3));
+auto rectangleGeometry = geometryCreator->createRectangleMesh(nbl::core::vector2df_SIMD(1.5, 3));
 ```
 
 One more thing, we will define quickly simple metadata class that will be described later. Don't worry about it, just copy and paste right now somewhere in global space.
@@ -88,7 +88,7 @@ public:
 
 	core::SRange<const ShaderInputSemantic> getCommonRequiredInputs() const override { return { m_shaderInputs->begin(), m_shaderInputs->end() }; }
 
-	_IRR_STATIC_INLINE_CONSTEXPR const char* fakeLoaderName = "EXAMPLE";
+	_NBL_STATIC_INLINE_CONSTEXPR const char* fakeLoaderName = "EXAMPLE";
 	const char* getLoaderName() const override { return fakeLoaderName; }
 
 private:
@@ -149,7 +149,7 @@ We will create those assets by our own, but take into account that some of asset
 So to use cache, you have to specify some inputs. The most important is a key used to track assets. You have to also specify a type and their amount. We need a vertex and fragment shader to cast anything on a display screen. Fortunately those ones are default cached and we can fetch them to a bundle. Note that they have been written for basic purposes and won't fit in every case. 
 
 ```C++
-constexpr std::string_view cacheKey = "irr/builtin/materials/lambertian/singletexture/specializedshader";
+constexpr std::string_view cacheKey = "nbl/builtin/materials/lambertian/singletexture/specializedshader";
 const IAsset::E_TYPE types[] { IAsset::E_TYPE::ET_SPECIALIZED_SHADER, IAsset::E_TYPE::ET_SPECIALIZED_SHADER, static_cast<IAsset::E_TYPE>(0u) };
 
 auto vertexShader = core::smart_refctd_ptr<ICPUSpecializedShader>();
@@ -170,7 +170,7 @@ for (auto& shader : refCountedBundle)
 	fragmentShader = std::move(shader);
 ```
 
-IrrlichBaW uses virtual caches, so should should start using it as well if it's possible. We have specified a virtual caching key that is assigned to those assets we are trying to fetch. Because it's a bundle, we have to track and distinguish appropiate shaders and move them to correct objects - to `vertexShader` and `fragmentShader`. To help an asset manager you have to tell him an amount of assets - that's why we created an array of asset types with termination casted to `ET_SPECIALIZED_SHADER` - it's required to get asset manager to know the size of assets you will be needing, so remember about terminating your array with asset types.
+Nabla uses virtual caches, so should should start using it as well if it's possible. We have specified a virtual caching key that is assigned to those assets we are trying to fetch. Because it's a bundle, we have to track and distinguish appropiate shaders and move them to correct objects - to `vertexShader` and `fragmentShader`. To help an asset manager you have to tell him an amount of assets - that's why we created an array of asset types with termination casted to `ET_SPECIALIZED_SHADER` - it's required to get asset manager to know the size of assets you will be needing, so remember about terminating your array with asset types.
 
 Now we are ready to deal with the hell. We will write a lambda taking returned value containing half filled pipeline from geometry creator as argument and returning useful objects we will be using for each rendering frame. Let's call it `createAndGetUsefullData`. Forgot about important thing, we will also define some variables holding bindings for descriptors and variable holding UBO size. So it should like following.
 
@@ -396,7 +396,7 @@ while (device->run() && receiver.keepOpen())
 
 	const auto viewProjection = camera->getConcatenatedMatrix();
 	core::matrix3x4SIMD modelMatrix;
-	modelMatrix.setRotation(irr::core::quaternion(0, 1, 0));
+	modelMatrix.setRotation(nbl::core::quaternion(0, 1, 0));
 
 	core::matrix4SIMD mvp = core::concatenateBFollowedByA(viewProjection, modelMatrix);
 
@@ -447,5 +447,7 @@ So once ubo raw data is filled, staging buffer gets updated with it. The last ca
 
 # More examples
 
-Example code I described a little bit you will find here https://github.com/buildaworldnet/IrrlichtBAW/blob/shader_pipeline/examples_tests/05.IrrlichtBaWTutorialExample/main.cpp
-Also I recommend you building and opening our examples where you can see more stuff. You will find them here https://github.com/buildaworldnet/IrrlichtBAW/tree/master/examples_tests 
+Example code I described a little bit you will find here
+https://github.com/Devsh-Graphics-Programming/Nabla/blob/master/examples_tests/05.IrrlichtBaWTutorialExample/main.cpp
+Also I recommend you building and opening our examples where you can see more stuff. You will find them here
+https://github.com/Devsh-Graphics-Programming/Nabla/tree/master/examples_tests
