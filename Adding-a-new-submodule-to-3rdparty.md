@@ -70,13 +70,13 @@ set(BUILD_STATIC_LIBS ${_OLD_BUILD_STATIC_LIBS})
 set(BUILD_TESTING ${_OLD_BUILD_TESTING})
 ```
 
-## source/Irrlicht/CMakeLists.txt ##
+## source/Nabla/CMakeLists.txt ##
 
-Since our `test` directory is added to the project, we need to link it and add dependenies if needed and add include directories as well. We also do have to set `option`'s variables if you were to deal with a new dependency that will be using `_IRR_COMPILE_WITH_xxx` variable. If it does, you will have to type for example:
+Since our `test` directory is added to the project, we need to link it and add dependenies if needed and add include directories as well. We also do have to set `option`'s variables if you were to deal with a new dependency that will be using `_NBL_COMPILE_WITH_xxx` variable. If it does, you will have to type for example:
 
 ```
-option(_IRR_COMPILE_WITH_STL_LOADER_ "Compile with STL Loader" ON)
-option(_IRR_COMPILE_WITH_STL_WRITER_ "Compile with STL Writer" ON)
+option(_NBL_COMPILE_WITH_STL_LOADER_ "Compile with STL Loader" ON)
+option(_NBL_COMPILE_WITH_STL_WRITER_ "Compile with STL Writer" ON)
 ```
 
 The example considers STL loader and writer, where options string are `Compile with STL Loader/Writer`, and the default variables of those are true - **on**. For more information about `option`, look at: https://cmake.org/cmake/help/v3.13/command/option.html
@@ -93,7 +93,7 @@ The next step will introduce you into linking process. Find a section where macr
 It should look like bellow:
 
 ```
-macro(irr_target_link_test _trgt)
+macro(nbl_target_link_test _trgt)
 	add_dependencies(${_trgt} test)
 	target_link_libraries(${_trgt} INTERFACE
 		test
@@ -102,7 +102,7 @@ macro(irr_target_link_test _trgt)
 endmacro()
 ```
 
-As you may see, dependencies (in that case there is the only one - test submodule), libraries (also single library) and include directories are being added to the project. Having defined it you must use the macro, so go to `irr_target_link_xxx` macros and add `irr_target_link_test(Irrlicht)` and `irr_target_link_test(IrrlichtServer)` in appropriate places where all targets are linked to link `test` submodule to those projects. The convention is first targets are linked to `Irrlicht` project, some lines later to `IrrlichtServer` project.
+As you may see, dependencies (in that case there is the only one - test submodule), libraries (also single library) and include directories are being added to the project. Having defined it you must use the macro, so go to `nbl_target_link_xxx` macros and add `nbl_target_link_test(Nabla)` and `nbl_target_link_test(NablaServer)` in appropriate places where all targets are linked to link `test` submodule to those projects. The convention is first targets are linked to `Nabla` project, some lines later to `NablaServer` project.
 
 For more information about those commands, look at: 
 - add_dependencies https://cmake.org/cmake/help/v3.0/command/add_dependencies.html
