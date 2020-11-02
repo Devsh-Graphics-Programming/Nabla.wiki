@@ -2,7 +2,7 @@
 
 ## Prologue
 
-Imagine that you would like to use raw API like OpenGL or Vulkan to get your desired image into a shader and use it to draw a mesh for instance. You could furthermore use the shader to compute some lights, refractions, etc, with usage of all data passed. The question is - how can you perform all the stuff above with our Irrlicht API usage? Well, several steps have to be done.
+Imagine that you would like to use raw API like OpenGL or Vulkan to get your desired image into a shader and use it to draw a mesh for instance. You could furthermore use the shader to compute some lights, refractions, etc, with usage of all data passed. The question is - how can you perform all the stuff above with our Nabla API usage? Well, several steps have to be done.
 
 ## Quick brief of preparing to rendering process
 
@@ -12,7 +12,7 @@ To make your textures (`ICPUImageView`) or descriptors available for a shader, y
 
 Having done it we have to create GPU version of those to finally gain at least `gpu meshbuffer`, `gpu pipeline` and `gpu descritpor sets` if we wanted to do something curious in your shaders and use some calls for updating, binding and drawing processes.
 
-Actually all you need to perform to render your first image with camera usage is covered in another tutorial. See this for more details: https://github.com/buildaworldnet/IrrlichtBAW/wiki/IrrlichtBaW-API-displaying-an-image-with-texture-in-a-pill
+Actually all you need to perform to render your first image with camera usage is covered in another tutorial. See this for more details: https://github.com/Devsh-Graphics-Programming/Nabla/wiki/Nabla-API-displaying-an-image-with-texture-in-a-pill
 
 ## Graphs - creation GPU objects from CPU
 
@@ -26,9 +26,9 @@ Actually the gpu creation isn't only limited to creating those GPU ones by using
 
 # Precise terminology description 
 
-## IrrlichtBaW objects
+## Nabla objects
 
-Each **VkObject** exists in IrrlichtBaW engine as the combination of:
+Each **VkObject** exists in Nabla engine as the combination of:
 
 * ICPU{Object}
 * IGPU{Object}
