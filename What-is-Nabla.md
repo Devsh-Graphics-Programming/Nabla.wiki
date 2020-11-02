@@ -1,4 +1,4 @@
-Irrlicht BAW is a GPU programming sandbox, so it's mainly purely data-oriented HPC and Hardware Rasterization library encompassing OpenGL and Vulkan (soon).
+Nabla is a GPU programming sandbox, so it's mainly purely data-oriented HPC and Hardware Rasterization library encompassing OpenGL and Vulkan (soon).
 
 As the end goal it will run on headless GPU servers (Vulkan Compute), Nvidia GRID servers
 (OpenGL/Vulkan) all the way down to Mobile (but only very recent Android Vulkan
@@ -38,7 +38,7 @@ middlewares (Silverlining, Triton, CEGUI) and intra-thread material system
 5) Access to Vulkan with OpenGL as a fallback
 6) Vulkan and OpenGL interop
 7) Generic library of useful functions for GLSL with some PBR-BRDFs, GPU
-sort kernels and other functions in the irr::ext:: namespace
+sort kernels and other functions in the nbl::ext:: namespace
 8) Sparse Textures, Sparse Buffers
 9) GPU Buffer and texture memory allocators/pools
 10) Examples showing the power of unobstructed OpenGL usage
@@ -49,7 +49,7 @@ sort kernels and other functions in the irr::ext:: namespace
 
 For the same reason following things would not ever be in the
 core-engine, would not be priority and if-done would have to live in an
-extensions repository https://github.com/buildaworldnet/IrrlichtBAW/tree/master/ext:
+extensions repository https://github.com/Devsh-Graphics-Programming/Nabla/tree/master/include/nbl/ext:
 1) PBR or Specific Lighting Models (GGX, Cook-Torrance, Blinn-Phong etc.)
 2) A Deferred Renderer
 2) Lightmapper
@@ -60,7 +60,7 @@ extensions repository https://github.com/buildaworldnet/IrrlichtBAW/tree/master/
 8) Automated Occlusion Culling
 This is simply because there are many many ways of doing the above, and
 none of them is "the right one" for even 80% of the use cases.
-So if IrrlichtBAW to support one in the core engine, it would have to support
+So if Nabla to support one in the core engine, it would have to support
 the cornucopia of others (even as alternatives).
 
 Secondly, the really good solutions to Deferred Rendering and Order
@@ -82,7 +82,7 @@ Physics, Occulus, etc. integration of which could see the light of day
 being implemented in the engine core.
 
 
-Again it's not that I'm bashing the development of a 3D engine, game engine or level design tools around IrrlichtBAW or even normal 'stock' irrlicht. 
+Again it's not that I'm bashing the development of a 3D engine, game engine or level design tools around Nabla or even normal 'stock' irrlicht. 
 It's just that those things should be their own separate project with their own repositories even if maintained by the same community.
 
 
