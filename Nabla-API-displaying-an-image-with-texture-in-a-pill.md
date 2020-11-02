@@ -447,7 +447,7 @@ So once ubo raw data is filled, staging buffer gets updated with it. The last ca
 
 # More examples
 
-Example code I described a little bit you will find here
+Example code I described a little bit you will find here\
 https://github.com/Devsh-Graphics-Programming/Nabla/blob/master/examples_tests/05.IrrlichtBaWTutorialExample/main.cpp
-Also I recommend you building and opening our examples where you can see more stuff. You will find them here
+Also I recommend you building and opening our examples where you can see more stuff. You will find them here\
 https://github.com/Devsh-Graphics-Programming/Nabla/tree/master/examples_tests
