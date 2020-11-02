@@ -12,7 +12,7 @@ Its a hard requirement to enable offline preprocessing, or server-side manipulat
 # What is an `asset`
 
 The following are required properties of an `asset`:
-1. If it does not come from an extension (`irr::ext` namespaces) then it **must** be serializable into/from `.baw` file format
+1. If it does not come from an extension (`nbl::ext` namespaces) then it **must** be serializable into/from `.baw` file format
 2. It must be referencable by at least one other asset type, unless its a "top level asset" (ICPUMesh and derived right now, as we move towards more data driven rendering, this would be a render-graph root)
 3. It must be a valid self-contained object independent of its "parents" (the `asset`s that reference it), essentially if we cut the top of the asset DAG, we get valid independent DAGs.
 
