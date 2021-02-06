@@ -93,6 +93,30 @@ Look at `COBJMeshFileLoader` that loads textures from materials specified in an 
 
 It is a class for user to override functions **to facilitate changing the way assets are loaded**. You can use it to get a file name though, but important is that many behaviours may be overridden.
 
+## Load dependent Assets via `IAssetLoader::interm_getAssetInHierarchy`
+
+You can use it for pulling _dependent_ Assets like textures and materials for a model, or models for file formats which describe entire scenes. 
+
+Remember to specify hierarchy level. This is necessary to provide the `IAssetLoaderOverride` methods with reliable information in the case of asset loaders loading dependent assets via other loaders.
+ 
+For more information about hierarchy levels, read Nabla's documentation.
+
+## If something cannot be passed within the returned asset bundle, use metadata to communicate between loaders
+
+The `SAssetBundle` loader return type and `IAsset` cache value type, can have a metadata object assigned to it.
+
+The metadata is a single object for all assets and their dependencies in the `SAssetBundle`. A single `IAsset` can have many different metadata when present in different `SAssetBundle`s.
+
+This is a good design decision as our previous design had one metadata object per `IAsset` and it lead to unnecessary asset duplication just to insert the "same asset" multiple times with different metadata into the cache (think about a model and metadata about its instances in a scene).
+
+The metadata is different for every loader, see examples in `nbl/asset/metadata`.
+
+### Example
+
+The MTL loader is a material loader, and as such the "highest" level object it can load is an `ICPURenderpassIndependentPipeline`. This object does not include the actual shader inputs to be used such as **push constants**'s values or the image views aggregated for **descriptor sets** only the _layouts_ (generic material "type" definition, not specific). 
+
+**So the specific shader inputs to be used come in the _MTL-specific-metadata-derived-class_** which will be present in the `SAssetBundle` that the MTL loader returns. This in turn, allows the OBJ loader to use the descriptor set which is in the metadata of the pipeline bundle, as the descriptor set number 3 for the ICPUMeshBuffers of the ICPUMesh which it will return.
+
 ## All loader's built-ins ought to be added to cache with `IMMUTABLE` flag set up
 
 ### Background
@@ -123,7 +147,11 @@ Built-ins of your loaders and the engine must be added to the `<string,ICPU>` ca
 
 ## Insert an Asset into cache with appropriate mutability flag
 
-Public `IAssetManager::insertIntoCache` sets asset's mutability as cpu _persistent_ (so that everything that is added to cache explicitely by user is cpu persistent), but `IAssetLoaderOverride` sets mutability as _mutable_ (everything loaded by `getAsset` and subassets that are added to cache during the loading process are mutable). Additionally all the builtins are added to cache as immutable.
+Public `IAssetManager::insertIntoCache` sets asset's mutability as cpu _persistent_ , so that everything that is added to cache explicitely by user does not transition to _dummy_ from conversions.
+
+However `IAssetLoaderOverride` sets mutability as _mutable_ (everything loaded by `getAsset` and subassets that are added to cache during the loading process are mutable).
+
+Additionally all the builtins are added to cache as immutable, for reasons stated above.
 
 # TODO
 
@@ -152,16 +180,6 @@ Some day ago it was as following and **do not do it anymore**:
 1. `getAsset` via override
 2. if asset is not found, handle finding failure with override
 3. don't check if it is not a dummy and crash if you want to do something with it that requires it not to be a dummy
-
-## Load dependent Assets via `IAssetLoader::interm_getAssetInHierarchy`
-
-You can use it for pulling _dependent_ Assets like textures for a model by specifing hierarchy level. For more information about hierarchy levels, read Irrlicht's documentation.
-
-## If something cannot be passed within the returned asset bundle, use metadata to communicate between loaders
-
-`COBJMeshFileLoader` mentioned earlier will probably want to know the material parameters that go with an _MTL_ pipeline, but a pipeline does not include the actual parameters used such as **push constants** or **descriptor sets** only the _layouts_ (generic material definition, not specific). 
-
-**So the specific material definitions should come in the _MTL-specific-metadata-derived-class_** that `COBJMeshFileLoader` could use and can be fetched from it for instance in hot-loop to fill your _Uniform Buffer Object_ though which you will update and send the data to the GPU with.
 
 ## Share `ICPUDescriptorSetLayout` as much as possible
 
