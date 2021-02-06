@@ -4,11 +4,15 @@
 
 ## Prologue
 
-Well, before we start make sure you have knowledge what an _Asset_ is. Get involved if you don't know anything about it: https://github.com/buildaworldnet/IrrlichtBAW/wiki/Asset-Pipeline-Philosophy.
+Well, before we start make sure you have knowledge what an _Asset_ is. Get involved if you don't know anything about it: https://github.com/Devsh-Graphics-Programming/Nabla/wiki/Asset-Pipeline-Philosophy.
 
-There are two ways of creating and preparing an Asset. You can create it _by your own_ or use one of predefined _loaders_ for that purpose. In case of using loaders, a few things have to be performed to get the Asset.
+There are two ways of creating and preparing an Asset. You can create it _by yourself_ or use one of predefined _loaders_ for that purpose. In case of using loaders, a few things have to be performed to get the Asset.
 
-**A user can programmatically/procedurally (without loading any assets) create all of these**, like in the example _03.GPUMesh_, but loaders are provided for flexibility. Let's take a look for loaders that creates and returns `ICPUMesh`, `ICPUMeshBuffer` or `ICPURenderpassIndependentPipeline` - **they must construct** (or return cached) _pipeline objects_ with reasonable default shaders attached. But it is all about _ICPU_ objects with mutable state - the reason is following. The user will have their own rendering technique in mind (such as deferred rendering for instance) and will "more often than not" replace the pipeline entirely (maybe while keeping some of the initial state in the one that will replace the original) and when all is done and prepared, such an _ICPU_ Asset will be converted to inmutable _IGPU_ object. 
+**A user can programmatically/procedurally (without loading any assets) create all of these**, like in the example _03.GPUMesh_, but loaders are provided for flexibility.
+
+Let's take a look at loaders which create and return `ICPUMesh`, `ICPUMeshBuffer` or `ICPURenderpassIndependentPipeline`.
+
+**They must construct** (or return cached) _pipeline objects_ with reasonable default shaders attached. But it is all about _ICPU_ objects with mutable state - the reason is the following; the user will have their own rendering technique in mind (such as deferred rendering for instance) and will "more often than not" replace the pipeline entirely (maybe while keeping some of the initial state in the one that will replace the original) and when all is done and prepared, such an _ICPU_ Asset will be converted to inmutable _IGPU_ object. 
 
 ## Loaders usage
 
@@ -35,10 +39,10 @@ auto meshes_bundle = am->getAsset("../../media/sponza/sponza.obj", loadingParams
 It may occur the loaded _Asset bundle_ is empty, so you should provide a function checking whether there are actually Assets in bundle. For tutorial purpose, I will assert if it's empty, but it isn't necessary though.
 
 ```C++
-assert(!meshes_bundle.isEmpty());
+assert(!meshes_bundle.getContents.empty());
 ```
 
-Now we should pull our _Asset_ knowing where it is placed in bundle. For loaders forced to load always a single Asset you can get it from beginning of bundle. Pay attention we know from loaded content it's a mesh Asset - `ICPUMesh`. It's important to know the type of the Asset, because you will have to _cast_ your Asset to use it properly. If you cast it wrong, your program will fall apart. 
+Now we should pull our _Asset_ knowing where it is placed in bundle. For loaders forced to load always a single Asset you can get it from beginning of bundle. Pay attention, we know from our assumptions that the content are mesh Assets - `ICPUMesh`. It's important to know the type of the Asset, because you will have to _cast_ your Asset to use it properly. If you cast it wrong, your program will exhibit undefined behaviour.
 
 ```C++
 auto mesh = meshes_bundle.getContents().first[0];
@@ -61,15 +65,29 @@ Before you will be able to start handling data in your loader, you have to at le
 - `virtual const char** getAssociatedFileExtensions() const = 0;`
 - `virtual SAssetBundle loadAsset(io::IReadFile* _file, const SAssetLoadParams& _params, IAssetLoaderOverride* _override = nullptr, uint32_t _hierarchyLevel = 0u) = 0;`
 
-So you need to check signature of file in `isALoadableFileFormat`, because the manger can exclude a file that is invalid without reading whole data included in it. You also need to put available extensions a loader can handle in `getAssociatedFileExtensions`. Finally, you should define `loadAsset` function where you will contain all stuff such as private functions encapsulating your implementation of loading data and handle loading at last.
+So you need to check signature of file in `isALoadableFileFormat`, because the manger can exclude a file that is invalid without reading whole data included in it (i.e. reading file headers, some rudimentary validation).
 
-Open an any loader to see how those functions may look like in it's implementation.
+You also need to put available file extensions a loader can handle in `getAssociatedFileExtensions`, your loader won't be restricted to files with that specific extension, this just lets the engine try the loaders in a correct/preferred order.
+
+Finally, you should define `loadAsset` function where you will contain all stuff such as private functions encapsulating your implementation of loading data and handle loading at last.
+
+Open an any loader to see how those functions may look like in its implementation.
 
 # Best practicies
 
 ## Use `SContext` struct!
 
-If you ever had to use member variables while loading - store them in a predefined struct called `SContext`. It's due to multithreading purposes.
+If you ever need to store temporary variables while loading - store them in a predefined struct called `SContext`, do not store temporaries/mutables in member variables or even worse, in `static` members.
+
+This is to enable the loader to be called from multiple threads simultaneously.
+
+## Split your Loaders
+
+Look at `COBJMeshFileLoader` that loads textures from materials specified in an _.mtl_ file. You should have _3+ loaders_ for it:
+
+- **OBJ loader** that only reads _.obj_ produces an asset::ICPUMesh necessarily invokes an MTL loader
+- **MTL loader** that only reads _.mtl_ files and produces (or returns) a half-filled `asset::ICPURenderpassIndependentPipeline` (that OBJ can modify slightly for raster and vertex input parameters), naturally it invokes image loaders for needed textures.
+- **Texture loaders** for _PNG_, _JPEG_, etc.
 
 ## Use `IAssetLoaderOverride` as much as possible
 
@@ -77,17 +95,41 @@ It is a class for user to override functions **to facilitate changing the way as
 
 ## All loader's built-ins ought to be added to cache with `IMMUTABLE` flag set up
 
-Generally, when you use cpu2gpu convert then it clears the memory of the CPU objects, so in summary contents of `ICPUBuffer` and some big `dynamic_refctd_array` (descriptor set contents). When it's done - *ICPU* object gets ***dummy*** state. It is used for implementation purposes for being able of doing lookups in **<ICPU *, IGPU *>** map and the idea is when you next time perform **ICPU -> IGPU** object conversion then if there is a dependency of that object being ***dummy*** - fetching of that object from cache will be performed instead of creating the object.  (It can even take entire object if top level asset in conversion-call is ***dummy*** and **cached**).
+### Background
 
-It has worked fine since *MTL* loader introduction.
+Generally, when you use the default CPU->GPU object converter, it clears the memory of the CPU objects. For example, the contents of `ICPUBuffer` and some big `dynamic_refctd_array` (descriptor set contents) will get freed. When this is done - *ICPU* object goes into a ***dummy*** state.
 
-*MTL* had to look into an object returned by `getAsset` (image views, derivative map creation or descriptor set) and it was doing it on it's own builtin and it was an overkill leading to crashes, so we have introduced new following asset flag concepts:
+Converting objects to dummies instead of deleting them is used for implementation purposes, this way we're able to do lookups in an **<ICPU *, IGPU *>** map and the idea is that the next time you perform **ICPU -> IGPU** object conversion then if there is a dependency of that object being ***dummy*** - fetching of the GPU representation of that object from cache will be performed instead of creating the object again.  (It can even take entire object if top level asset in conversion-call is ***dummy*** and **cached**).
 
-- `IMMUTABLE` - nobody is able to *fetch* built-in assets from ICPU cache *to begin to change it* (so `const` likely).
-- `MUTABLE` - anybody is able to *fetch* built-in assets from ICPU cache *to begin to change it* (so *not* `const` likely).
-- `CPU_PERSISTENT` - it protects an asset from `convertToDummy` w cpu2gpu converter it the way that the *conversion takes place and there is no GPU object duplication* because ICPU moves to a cache, *but there is no freeing RAM which holds the contents* of the asset. (`IMMUTABLE` implies `CPU_PERSISTENT`).
+### Case Study
 
-and since the fix *MTL* hasn't crashed because nobody changes it's built-ins (is `IMMUTABLE`).
+The *MTL* loader can only produce 2 variants of materials implemented via an ubershader, hence there are only 4 specialized shaders, 2 descriptor layouts and 2 pipeline layouts ever created.
+
+There's also a default, built-in, descriptor set for missing textures, so that the MTL loader does not cause the OBJ Loader to fail to load geometry just because textures could not be found.
+
+Finally the OBJ Loader would have to clone the pipeline created by the MTL loader in order to change a few settings regarding vertex inputs and rasterization modes.
+
+The problem was that after a call to the CPU->GPU converter these built-ins would go into the **dummy** state, and **dummy objects don't support any functionality after becoming dummies, except dependency introspection**.
+
+### Solution 
+
+we have introduced new following asset flag concepts:
+
+- `MUTABLE` - everyone can do what they like to the asset
+- `CPU_PERSISTENT` - it protects an asset from calls to `convertToDummy`, even if executed hierarchically (i.e. when an object is `MUTABLE` and tries to call `convertToDummy` on its dependencies). This means that the CPU->GPU converter will perform the *conversion and there is no GPU object duplication* because a pointer to the ICPU object is added as a key to the cache, *but there is no freeing RAM which holds the contents* of the asset.
+- `IMMUTABLE` - nobody is able to change anything in in the IAsset (as if you had a const pointer or reference, also `IMMUTABLE` implies `CPU_PERSISTENT`).
+
+Built-ins of your loaders and the engine must be added to the `<string,ICPU>` cache with the `IMMUTABLE` flag.
+
+## Insert an Asset into cache with appropriate mutability flag
+
+Public `IAssetManager::insertIntoCache` sets asset's mutability as cpu _persistent_ (so that everything that is added to cache explicitely by user is cpu persistent), but `IAssetLoaderOverride` sets mutability as _mutable_ (everything loaded by `getAsset` and subassets that are added to cache during the loading process are mutable). Additionally all the builtins are added to cache as immutable.
+
+# TODO
+
+### Case Study
+
+The *MTL* material loader had to be able to introspect into an ICPUImage returned by `getAsset` from another loader (JPEG, PNG, etc.), for the purpose of derivative map creation via an image filter. 
 
 ## Use `restoreFrom` for each asset
 
@@ -111,21 +153,9 @@ Some day ago it was as following and **do not do it anymore**:
 2. if asset is not found, handle finding failure with override
 3. don't check if it is not a dummy and crash if you want to do something with it that requires it not to be a dummy
 
-## Insert an Asset into cache with appropriate mutability flag
-
-Public `IAssetManager::insertIntoCache` sets asset's mutability as cpu _persistent_ (so that everything that is added to cache explicitely by user is cpu persistent), but `IAssetLoaderOverride` sets mutability as _mutable_ (everything loaded by `getAsset` and subassets that are added to cache during the loading process are mutable). Additionally all the builtins are added to cache as immutable.
-
 ## Load dependent Assets via `IAssetLoader::interm_getAssetInHierarchy`
 
 You can use it for pulling _dependent_ Assets like textures for a model by specifing hierarchy level. For more information about hierarchy levels, read Irrlicht's documentation.
-
-## Split your Loaders
-
-Look at `COBJMeshFileLoader` that loads textures from materials specified in an _.mtl_ file. You should have _3+ loaders_ for it:
-
-- **OBJ loader** that only reads _.obj_ produces an asset::ICPUMesh necessarily invokes an MTL loader
-- **MTL loader** that only reads _.mtl_ files and produces (or returns) a half-filled `asset::ICPURenderpassIndependentPipeline` (that OBJ can modify slightly for raster and vertex input parameters), naturally it invokes image loaders for needed textures.
-- **Texture loaders** for _PNG_, _JPEG_, etc.
 
 ## If something cannot be passed within the returned asset bundle, use metadata to communicate between loaders
 
