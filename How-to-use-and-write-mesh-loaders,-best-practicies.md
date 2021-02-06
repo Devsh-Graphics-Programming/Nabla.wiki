@@ -1,8 +1,4 @@
-# General overview
-
-
-
-## Prologue
+# Prologue
 
 Well, before we start make sure you have knowledge what an _Asset_ is. Get involved if you don't know anything about it: https://github.com/Devsh-Graphics-Programming/Nabla/wiki/Asset-Pipeline-Philosophy.
 
@@ -153,33 +149,37 @@ However `IAssetLoaderOverride` sets mutability as _mutable_ (everything loaded b
 
 Additionally all the builtins are added to cache as immutable, for reasons stated above.
 
-# TODO
+## When you need to introspect a dependent asset, use `IAssetLoader::interm_getRestoredAssetInHierarchy` [IN PROGRESS / TODO]
+
+### Background
+
+The second issue we had noticed were that a loader may perform an introspection of a dependent asset eg. looking into texture's pixels, introspecting a shader, extracting information from a descriptor set and it requires the asset to not being in ***dummy*** state.
+
+The problem is that you can't just state all of your assets as `CPU_PERSISTENT` because entire data which ordinarily would have been GPU-only *is now persistent on the CPU data in the RAM*.
+
+Ideally you'd want to put objects into the **dummy** state and enjoy your freed up RAM, and bring them back from the **dummy** state by reloading them when necessary.
 
 ### Case Study
 
 The *MTL* material loader had to be able to introspect into an ICPUImage returned by `getAsset` from another loader (JPEG, PNG, etc.), for the purpose of derivative map creation via an image filter. 
 
-## Use `restoreFrom` for each asset
+### Solution [TODO]
 
-The second issue we had noticed were that a loader may perform an introspection of a dependent asset eg. looking into texture's pixels, introspecting a shader, extracting information from a descriptor set and it requires the asset to not being in ***dummy*** state.
+We have introduced the `restoreFrom` method for each asset type, with a depth parameter (restore but only up to a certain dependency depth). This requires us to have **an identical but not-cached IAsset Directed Acyclic Graph** which we can restore from (take over the contents, `std::move`-style).
 
-The problem is that you can just state all of your assets as `CPU_PERSISTENT` because entire data that would have been GPU-only *are on CPU data as copies an takes RAM*, so we have introduced `restoreFrom` for each asset and then access to dependent asset required not to be a dummy, which is not built-in and `IMMUTABLE`, workflow looks like following:
+So right now you'd need to reload this manually, but ideally we'd want the `IAssetLoader` to do a special `getAsset` which will automatically restore from dummy whenever a dependennt `IAsset` needs to be retrieved with all its data (usually it doesn't).
+
+To automate this process we will introduce a `IAssetLoader::interm_getRestoredAssetInHierarchy`, in general it should work like this:
 
 1. `getAsset`via override
 2. If asset was not found at all (dummy or not) then handle the load failure with override as usual
-3. if you don't require to be able to introspect the returned asset or its not a dummy then continue as usual
+3. if you **don't require to be able to introspect** the returned asset or its not a dummy then continue as usual like in `IAssetLoader::interm_getAssetInHierarchy`
 4. `getAsset` again but with the `DUPLICATE` and `DONT_CACHE` flag (for as many levels as you need, usually only the first)
 5. if step 4 fails to return a non-dummy asset then handle the load failure with override as usual
 6. take your original asset from step 1 and call `canBeRestoredFrom` using asset from stop 4 as parameter
 7. if 6 returns true then call `restoreFrom` on asset from step 1 and use asset from stop 4 as parameter
 8. drop asset from step 4 (it has now swapped its mutable contents with asset from step 1)
 9. continue as you would if you succeeded at step 3 right away
-
-Some day ago it was as following and **do not do it anymore**:
-
-1. `getAsset` via override
-2. if asset is not found, handle finding failure with override
-3. don't check if it is not a dummy and crash if you want to do something with it that requires it not to be a dummy
 
 ## Share `ICPUDescriptorSetLayout` as much as possible
 
